@@ -26,7 +26,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const { id } = await params;
   const body = await request.json();
   const {
-    camion_id,
     litros,
     precio_litro,
     monto,
@@ -109,22 +108,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     return NextResponse.json({ error: errorUpdate.message }, { status: 500 });
   }
 
-  if (original.tipo === "venta" && camion_id) {
-    const litrosViejos = original.litros ?? 0;
-    const litrosNuevos = litros ?? 0;
-    const delta = litrosNuevos - litrosViejos;
-    if (delta !== 0) {
-      const { error: errorResta } = await supabaseAdmin.rpc("restar_litros", {
-        camion_id_param: camion_id,
-        litros_param: delta,
-      });
-
-      if (errorResta) {
-        return NextResponse.json({ error: errorResta.message }, { status: 500 });
-      }
-    }
-  }
-
   return NextResponse.json({ movimiento: actualizado });
 }
 
@@ -145,22 +128,6 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     // Si esta venta tenía una parte a crédito, borramos también la cuenta
     // por cobrar asociada (si no, la base no deja borrar la venta).
     await supabaseAdmin.from("cuentas_por_cobrar").delete().eq("movimiento_id", id);
-
-    // Si tenía litros, los devolvemos al camión antes de borrar el registro.
-    if (movimiento.litros) {
-      const { data: turno } = await supabaseAdmin
-        .from("turnos")
-        .select("camion_id")
-        .eq("id", movimiento.turno_id)
-        .single();
-
-      if (turno?.camion_id) {
-        await supabaseAdmin.rpc("restar_litros", {
-          camion_id_param: turno.camion_id,
-          litros_param: -movimiento.litros,
-        });
-      }
-    }
   }
 
   const { error: errorDelete } = await supabaseAdmin.from("movimientos").delete().eq("id", id);

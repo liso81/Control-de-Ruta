@@ -15,8 +15,8 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Control de Ruta",
-  description: "Sistema de gestión de flota de reparto de agua",
+  title: "Control de Basculantes",
+  description: "Sistema de gestión de flota de basculantes",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

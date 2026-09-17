@@ -13,7 +13,7 @@ const CATEGORIAS_GASTO = [
   "Gastos de reparaciones menores",
   "Otros",
 ];
-const UMBRAL_SOBRANTE = 0.01;
+const MATERIALES = ["Arena", "Tierra", "Piedra", "Escombro", "Ripio", "Otro"];
 const DENOMINACIONES = [5000, 2000, 1000, 500, 200];
 
 export default function Home() {
@@ -25,7 +25,7 @@ export default function Home() {
   const [pideNombre, setPideNombre] = useState(false);
   const [nombreInput, setNombreInput] = useState("");
   const [movimientos, setMovimientos] = useState<Movimiento[]>([]);
-  const [tab, setTab] = useState<"resumen" | "compras" | "ventas" | "gastos">("resumen");
+  const [tab, setTab] = useState<"resumen" | "compras" | "viajes" | "gastos">("resumen");
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -170,24 +170,22 @@ export default function Home() {
   }
 
   // --- Cálculos del resumen ---
-  const ventas = movimientos.filter((m) => m.tipo === "venta");
+  const viajes = movimientos.filter((m) => m.tipo === "venta");
   const compras = movimientos.filter((m) => m.tipo === "compra_agua" || m.tipo === "compra_gasoleo");
-  const cantidadCargamentos = movimientos.filter((m) => m.tipo === "compra_agua").length;
+  const cantidadViajes = viajes.length;
   const gastos = movimientos.filter((m) => m.tipo === "gasto");
-  const alertas = movimientos.filter((m) => m.tipo === "alerta_sobrante");
 
-  const ventasEfectivo = ventas.reduce((acc, m) => acc + (m.efectivo ?? 0), 0);
-  const ventasTransferencia = ventas.reduce((acc, m) => acc + (m.transferencia ?? 0), 0);
-  const ventasCredito = ventas.reduce((acc, m) => acc + (m.credito ?? 0), 0);
-  const ventasTotales = ventas.reduce((acc, m) => acc + (m.efectivo ?? 0) + (m.transferencia ?? 0) + (m.credito ?? 0), 0);
+  const viajesEfectivo = viajes.reduce((acc, m) => acc + (m.efectivo ?? 0), 0);
+  const viajesTransferencia = viajes.reduce((acc, m) => acc + (m.transferencia ?? 0), 0);
+  const viajesCredito = viajes.reduce((acc, m) => acc + (m.credito ?? 0), 0);
+  const viajesTotales = viajes.reduce((acc, m) => acc + (m.efectivo ?? 0) + (m.transferencia ?? 0) + (m.credito ?? 0), 0);
   const totalCompras = compras.reduce((acc, m) => acc + (m.monto ?? 0), 0);
   const totalGastos = gastos.reduce((acc, m) => acc + (m.monto ?? 0), 0);
-  const totalLitrosVendidosHoy = ventas.reduce((acc, m) => acc + (m.litros ?? 0), 0);
-  const precioPromedioHoy = totalLitrosVendidosHoy > 0 ? ventasTotales / totalLitrosVendidosHoy : null;
+  const totalM3TransportadosHoy = viajes.reduce((acc, m) => acc + (m.litros ?? 0), 0);
 
   const saldoInicial = turno?.saldo_inicial ?? 0;
   const fondoDueno = turno?.fondo_dueno ?? 0;
-  const efectivoDisponible = saldoInicial + fondoDueno + ventasEfectivo - totalCompras - totalGastos;
+  const efectivoDisponible = saldoInicial + fondoDueno + viajesEfectivo - totalCompras - totalGastos;
 
   if (cargando) {
     return (
@@ -201,7 +199,7 @@ export default function Home() {
     return (
       <main className="min-h-screen p-6 max-w-md mx-auto" style={{ background: "var(--color-bg)" }}>
         <div className="w-12 h-12 rounded-2xl bg-[var(--color-accent)] flex items-center justify-center mb-5">
-          <span className="text-white text-xl font-display font-bold">CR</span>
+          <span className="text-white text-xl font-display font-bold">CB</span>
         </div>
         <h1 className="font-display text-2xl font-bold mb-1 text-[var(--color-ink)]">Vincular este dispositivo</h1>
         <p className="text-sm text-[var(--color-ink-soft)] mb-5">Elegí a qué camión pertenece este teléfono. Esta elección queda guardada.</p>
@@ -213,9 +211,7 @@ export default function Home() {
               className="w-full bg-white rounded-2xl border border-[var(--color-border)] shadow-sm p-4 text-left active:scale-[0.98] transition"
             >
               <div className="font-display font-semibold text-[var(--color-ink)]">{c.matricula || c.nombre}</div>
-              <div className="text-sm text-[var(--color-ink-soft)]">
-                {c.nombre} · {formatearMonto(c.litros_actual)} L / {formatearMonto(c.capacidad_litros)} L
-              </div>
+              <div className="text-sm text-[var(--color-ink-soft)]">{c.nombre}</div>
             </button>
           ))}
           {camiones.length === 0 && (
@@ -235,7 +231,7 @@ export default function Home() {
           type="text"
           value={nombreInput}
           onChange={(e) => setNombreInput(e.target.value)}
-          placeholder="Nombre del chofer"
+          placeholder="Nombre del motorista"
           className="bg-white rounded-2xl border border-[var(--color-border)] shadow-sm p-4"
         />
         <button onClick={confirmarNombre} className="bg-[var(--color-accent)] text-white rounded-lg p-3 font-semibold">
@@ -264,7 +260,7 @@ export default function Home() {
   return (
     <main className="min-h-screen p-4 max-w-md mx-auto" style={{ background: "var(--color-bg)" }}>
       <div className="flex justify-between items-start mb-1">
-        <h1 className="font-display text-3xl font-bold text-[var(--color-ink)]">CONTROL DE RUTA</h1>
+        <h1 className="font-display text-3xl font-bold text-[var(--color-ink)]">CONTROL DE BASCULANTES</h1>
         <button
           onClick={salir}
           className="text-xs font-medium rounded-xl border border-[var(--color-border)] px-3 py-1.5 active:scale-95 transition bg-white"
@@ -272,21 +268,23 @@ export default function Home() {
           Salir
         </button>
       </div>
-      <p className="text-[var(--color-ink-soft)] mb-2">
+      <p className="text-[var(--color-ink-soft)] mb-4">
         {turno.chofer_nombre} · {camion.matricula || camion.nombre}
-      </p>
-      <p className="mb-4">
-        Agua en existencia: <strong>{formatearMonto(camion.litros_actual)} L</strong> / {formatearMonto(camion.capacidad_litros)} L
       </p>
 
       <div className="grid grid-cols-4 gap-2 mb-4">
-        {(["resumen", "compras", "ventas", "gastos"] as const).map((t) => (
+        {([
+          ["resumen", "Resumen"],
+          ["compras", "Material"],
+          ["viajes", "Viajes"],
+          ["gastos", "Gastos"],
+        ] as const).map(([t, etiqueta]) => (
           <button
             key={t}
             onClick={() => setTab(t)}
-            className={`rounded-xl px-3 py-2 text-sm font-medium capitalize border transition ${tab === t ? "bg-[var(--color-accent)] text-white border-[var(--color-accent)]" : "bg-white border-[var(--color-border)] text-[var(--color-ink)]"}`}
+            className={`rounded-xl px-3 py-2 text-sm font-medium border transition ${tab === t ? "bg-[var(--color-accent)] text-white border-[var(--color-accent)]" : "bg-white border-[var(--color-border)] text-[var(--color-ink)]"}`}
           >
-            {t}
+            {etiqueta}
           </button>
         ))}
       </div>
@@ -298,33 +296,26 @@ export default function Home() {
           turno={turno}
           saldoInicial={saldoInicial}
           fondoDueno={fondoDueno}
-          ventasEfectivo={ventasEfectivo}
-          ventasTransferencia={ventasTransferencia}
-          ventasCredito={ventasCredito}
-          ventasTotales={ventasTotales}
-          cantidadCargamentos={cantidadCargamentos}
+          viajesEfectivo={viajesEfectivo}
+          viajesTransferencia={viajesTransferencia}
+          viajesCredito={viajesCredito}
+          viajesTotales={viajesTotales}
+          cantidadViajes={cantidadViajes}
+          totalM3TransportadosHoy={totalM3TransportadosHoy}
           totalCompras={totalCompras}
           totalGastos={totalGastos}
           efectivoDisponible={efectivoDisponible}
-          alertas={alertas}
           onGuardarFondo={(monto) => registrarFondo(turno, monto, setTurno)}
           onCerrarDia={(entregado, remanente, desglose) => cerrarDia(turno, entregado, remanente, desglose, setTurno)}
         />
       )}
 
       {tab === "compras" && (
-        <TabCompras
-        movimientos={compras}
-        camion={camion}
-        precioPromedioHoy={precioPromedioHoy}
-        onRegistrar={registrarMovimiento}
-        onEditar={editarMovimiento}
-        onEliminar={eliminarMovimiento}
-      />
+        <TabMaterial movimientos={compras} onRegistrar={registrarMovimiento} onEditar={editarMovimiento} onEliminar={eliminarMovimiento} />
       )}
 
-      {tab === "ventas" && (
-        <TabVentas movimientos={ventas} camion={camion} onRegistrar={registrarMovimiento} onEditar={editarMovimiento} onEliminar={eliminarMovimiento} />
+      {tab === "viajes" && (
+        <TabViajes movimientos={viajes} onRegistrar={registrarMovimiento} onEditar={editarMovimiento} onEliminar={eliminarMovimiento} />
       )}
 
       {tab === "gastos" && (
@@ -364,30 +355,30 @@ function TabResumen({
   turno,
   saldoInicial,
   fondoDueno,
-  ventasEfectivo,
-  ventasTransferencia,
-  ventasCredito,
-  ventasTotales,
-  cantidadCargamentos,
+  viajesEfectivo,
+  viajesTransferencia,
+  viajesCredito,
+  viajesTotales,
+  cantidadViajes,
+  totalM3TransportadosHoy,
   totalCompras,
   totalGastos,
   efectivoDisponible,
-  alertas,
   onGuardarFondo,
   onCerrarDia,
 }: {
   turno: Turno;
   saldoInicial: number;
   fondoDueno: number;
-  ventasEfectivo: number;
-  ventasTransferencia: number;
-  ventasCredito: number;
-  ventasTotales: number;
-  cantidadCargamentos: number;
+  viajesEfectivo: number;
+  viajesTransferencia: number;
+  viajesCredito: number;
+  viajesTotales: number;
+  cantidadViajes: number;
+  totalM3TransportadosHoy: number;
   totalCompras: number;
   totalGastos: number;
   efectivoDisponible: number;
-  alertas: Movimiento[];
   onGuardarFondo: (monto: number) => void;
   onCerrarDia: (entregado: number, remanente: number, desglose: Record<number, number>) => void;
 }) {
@@ -409,29 +400,21 @@ function TabResumen({
       <p>Día — {turno.fecha}</p>
       <Fila label="Saldo inicial" valor={saldoInicial} />
       <Fila label="Fondo añadido" valor={fondoDueno} />
-      <Fila label="Ventas en efectivo" valor={ventasEfectivo} />
-      <Fila label="Ventas por transferencia" valor={ventasTransferencia} />
-      <Fila label="Ventas a crédito (cuentas x cobrar)" valor={ventasCredito} />
-      <Fila label="Ventas totales (todas)" valor={ventasTotales} />
-      <Fila label="Compras" valor={totalCompras} />
+      <Fila label="Ingresos en efectivo" valor={viajesEfectivo} />
+      <Fila label="Ingresos por transferencia" valor={viajesTransferencia} />
+      <Fila label="Ingresos a crédito (cuentas x cobrar)" valor={viajesCredito} />
+      <Fila label="Ingresos totales (todos los viajes)" valor={viajesTotales} />
+      <Fila label="Compras (material y gasóleo)" valor={totalCompras} />
       <div className="flex justify-between border-b pb-1 text-[var(--color-ink)]">
-        <span>Cargamentos de agua hoy</span>
-        <span>{cantidadCargamentos}</span>
+        <span>Viajes realizados hoy</span>
+        <span>{cantidadViajes}</span>
+      </div>
+      <div className="flex justify-between border-b pb-1 text-[var(--color-ink)]">
+        <span>Material transportado hoy</span>
+        <span>{totalM3TransportadosHoy.toFixed(2)} m³</span>
       </div>
       <Fila label="Otros gastos" valor={totalGastos} />
       <Fila label="Efectivo disponible" valor={efectivoDisponible} negrita />
-
-      {alertas.length > 0 && (
-        <div className="border border-[var(--color-warn)] bg-[var(--color-warn-soft)] rounded-lg p-3 mt-2">
-          <p className="font-semibold text-[var(--color-warn)]">⚠️ Alertas de litros sobrantes hoy</p>
-          {alertas.map((a) => (
-            <p key={a.id} className="text-sm text-[var(--color-warn)]">
-              {a.litros?.toFixed(2)} L sin vender
-              {a.monto ? ` · ≈ ${formatearMonto(a.monto)} dejados de ganar` : ""}
-            </p>
-          ))}
-        </div>
-      )}
 
       {!cerrado && (
         <>
@@ -527,73 +510,40 @@ function Fila({ label, valor, negrita }: { label: string; valor: number; negrita
   );
 }
 
-function TabCompras({
+function TabMaterial({
   movimientos,
-  camion,
-  precioPromedioHoy,
   onRegistrar,
   onEditar,
   onEliminar,
 }: {
   movimientos: Movimiento[];
-  camion: Camion;
-  precioPromedioHoy: number | null;
   onRegistrar: (datos: Partial<Movimiento> & { tipo: TipoMovimiento }) => Promise<boolean>;
   onEditar: (id: string, datos: Partial<Movimiento>) => Promise<boolean>;
   onEliminar: (id: string) => Promise<boolean>;
 }) {
-  const [valorAgua, setValorAgua] = useState("");
+  const [materialCompra, setMaterialCompra] = useState(MATERIALES[0]);
+  const [valorMaterial, setValorMaterial] = useState("");
   const [esGratis, setEsGratis] = useState(false);
   const [precioGasoleo, setPrecioGasoleo] = useState("");
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [montoEdit, setMontoEdit] = useState("");
   const [eliminandoId, setEliminandoId] = useState<string | null>(null);
-  const [procesandoAgua, setProcesandoAgua] = useState(false);
+  const [procesandoMaterial, setProcesandoMaterial] = useState(false);
   const [procesandoGasoleo, setProcesandoGasoleo] = useState(false);
 
-  async function registrarCompraAgua() {
-    if (procesandoAgua) return; // evita doble-toque mientras procesa
-    setProcesandoAgua(true);
+  async function registrarCompraMaterial() {
+    if (procesandoMaterial) return; // evita doble-toque mientras procesa
+    setProcesandoMaterial(true);
     try {
-      const litrosRestantes = camion.litros_actual;
-      const estaLleno = litrosRestantes >= camion.capacidad_litros - UMBRAL_SOBRANTE;
-
-      if (estaLleno) {
-        window.alert("El tanque ya está lleno (100%). No hace falta recargar todavía.");
-        return;
-      }
-
-      if (litrosRestantes > UMBRAL_SOBRANTE) {
-        let mensaje = `Todavía quedan ${litrosRestantes.toFixed(2)} L sin vender en la cisterna.`;
-        let dineroPerdido: number | null = null;
-
-        if (precioPromedioHoy) {
-          dineroPerdido = litrosRestantes * precioPromedioHoy;
-          mensaje += ` Eso representa aproximadamente ${dineroPerdido.toFixed(2)} dejados de ganar.`;
-        }
-
-        mensaje += " ¿Confirmás la recarga de todos modos?";
-
-        const confirma = window.confirm(mensaje);
-        if (!confirma) return;
-
-        await onRegistrar({
-          tipo: "alerta_sobrante",
-          litros: litrosRestantes,
-          monto: dineroPerdido,
-          categoria: "Litros sobrantes al recargar",
-        });
-      }
-
       await onRegistrar({
         tipo: "compra_agua",
-        monto: esGratis ? 0 : parseFloat(valorAgua) || 0,
-        categoria: esGratis ? "gratis" : null,
+        monto: esGratis ? 0 : parseFloat(valorMaterial) || 0,
+        categoria: esGratis ? `${materialCompra} (gratis)` : materialCompra,
       });
-      setValorAgua("");
+      setValorMaterial("");
       setEsGratis(false);
     } finally {
-      setProcesandoAgua(false);
+      setProcesandoMaterial(false);
     }
   }
 
@@ -610,7 +560,20 @@ function TabCompras({
   return (
     <div className="space-y-4">
       <div>
-        <p className="font-display font-semibold text-[var(--color-ink)]">💧 Agua</p>
+        <p className="font-display font-semibold text-[var(--color-ink)]">🪨 Material</p>
+
+        <p className="text-sm text-[var(--color-ink-soft)] mt-2">Tipo de material</p>
+        <select
+          value={materialCompra}
+          onChange={(e) => setMaterialCompra(e.target.value)}
+          className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2.5 text-[15px] mt-1"
+        >
+          {MATERIALES.map((m) => (
+            <option key={m} value={m}>
+              {m}
+            </option>
+          ))}
+        </select>
 
         <label className="flex items-center gap-2 mt-2 mb-1">
           <input
@@ -620,7 +583,7 @@ function TabCompras({
             className="w-4 h-4 accent-[var(--color-accent)]"
           />
           <span className="text-sm text-[var(--color-ink)]">
-            🎁 Este cargamento es gratis (cortesía del proveedor)
+            🎁 Este material es gratis (cortesía del proveedor)
           </span>
         </label>
 
@@ -629,8 +592,8 @@ function TabCompras({
             <p className="text-sm text-[var(--color-ink-soft)]">Valor de la compra</p>
             <input
               type="number"
-              value={valorAgua}
-              onChange={(e) => setValorAgua(e.target.value)}
+              value={valorMaterial}
+              onChange={(e) => setValorMaterial(e.target.value)}
               placeholder="0.00"
               className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2.5 text-[15px] mt-1"
             />
@@ -638,11 +601,11 @@ function TabCompras({
         )}
 
         <button
-          onClick={registrarCompraAgua}
-          disabled={procesandoAgua}
+          onClick={registrarCompraMaterial}
+          disabled={procesandoMaterial}
           className="w-full rounded-xl bg-[var(--color-accent)] text-white font-semibold py-2.5 mt-2 active:scale-[0.98] transition disabled:opacity-40"
         >
-          {procesandoAgua ? "Procesando..." : esGratis ? "Registrar cargamento gratis" : "Registrar compra de agua"}
+          {procesandoMaterial ? "Procesando..." : esGratis ? "Registrar material gratis" : "Registrar compra de material"}
         </button>
       </div>
 
@@ -697,7 +660,7 @@ function TabCompras({
               </div>
             ) : (
               <div className="flex justify-between items-center">
-                <span>{m.tipo === "compra_agua" ? "Agua" : "Gasóleo"}</span>
+                <span>{m.tipo === "compra_agua" ? m.categoria || "Material" : "Gasóleo"}</span>
                 <span className="flex items-center gap-2">
                   {formatearMonto(m.monto ?? 0)}
                   <button onClick={() => empezarEdicion(m)} className="text-xs font-medium rounded-lg border border-[var(--color-border)] bg-white px-2 py-1 active:scale-95 transition">
@@ -725,48 +688,53 @@ function TabCompras({
   );
 }
 
-function TabVentas({
+function TabViajes({
   movimientos,
-  camion,
   onRegistrar,
   onEditar,
   onEliminar,
 }: {
   movimientos: Movimiento[];
-  camion: Camion;
   onRegistrar: (datos: Partial<Movimiento> & { tipo: TipoMovimiento }) => Promise<boolean>;
   onEditar: (id: string, datos: Partial<Movimiento>) => Promise<boolean>;
   onEliminar: (id: string) => Promise<boolean>;
 }) {
-  const [litros, setLitros] = useState("");
+  const [material, setMaterial] = useState(MATERIALES[0]);
+  const [m3, setM3] = useState("");
+  const [origen, setOrigen] = useState("");
+  const [destino, setDestino] = useState("");
   const [efectivo, setEfectivo] = useState("");
   const [transferencia, setTransferencia] = useState("");
   const [credito, setCredito] = useState("");
-  const [clienteNota, setClienteNota] = useState("");
   const [clienteTelefono, setClienteTelefono] = useState("");
   const [errorLocal, setErrorLocal] = useState("");
   const [eliminandoId, setEliminandoId] = useState<string | null>(null);
-  const [procesandoVenta, setProcesandoVenta] = useState(false);
+  const [procesandoViaje, setProcesandoViaje] = useState(false);
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [edit, setEdit] = useState<{
-    litros: string;
+    material: string;
+    m3: string;
+    origen: string;
+    destino: string;
     efectivo: string;
     transferencia: string;
     credito: string;
-    clienteNota: string;
     clienteTelefono: string;
   } | null>(null);
 
   const importeTotal = (parseFloat(efectivo) || 0) + (parseFloat(transferencia) || 0) + (parseFloat(credito) || 0);
-  const litrosNum = parseFloat(litros) || 0;
-  const quedarian = camion.litros_actual - litrosNum;
-  const excedeStock = litrosNum > camion.litros_actual;
+  const m3Num = parseFloat(m3) || 0;
   const tieneCredito = (parseFloat(credito) || 0) > 0;
-  const faltanDatosCliente = tieneCredito && (!clienteNota.trim() || !clienteTelefono.trim());
+  const faltanDatosCliente = tieneCredito && (!destino.trim() || !clienteTelefono.trim());
   const importeEnCero = importeTotal <= 0;
 
+  function combinarNota(origenTxt: string, destinoTxt: string) {
+    if (origenTxt.trim() && destinoTxt.trim()) return `${origenTxt.trim()} → ${destinoTxt.trim()}`;
+    return destinoTxt.trim() || origenTxt.trim() || null;
+  }
+
   async function registrar() {
-    if (procesandoVenta) return; // evita doble-toque mientras procesa
+    if (procesandoViaje) return; // evita doble-toque mientras procesa
     setErrorLocal("");
 
     if (importeEnCero) {
@@ -774,60 +742,67 @@ function TabVentas({
       return;
     }
     if (faltanDatosCliente) {
-      setErrorLocal("Para ventas a crédito hace falta el nombre y el teléfono del cliente.");
+      setErrorLocal("Para viajes a crédito hace falta el destino/cliente y el teléfono.");
       return;
     }
 
-    setProcesandoVenta(true);
+    setProcesandoViaje(true);
     try {
       const ok = await onRegistrar({
         tipo: "venta",
-        litros: litrosNum,
-        precio_litro: litrosNum > 0 ? importeTotal / litrosNum : null,
+        litros: m3Num,
+        precio_litro: m3Num > 0 ? importeTotal / m3Num : null,
         monto: importeTotal,
         efectivo: parseFloat(efectivo) || 0,
         transferencia: parseFloat(transferencia) || 0,
         credito: parseFloat(credito) || 0,
-        cliente_nota: clienteNota || null,
+        categoria: material,
+        cliente_nota: combinarNota(origen, destino),
         cliente_telefono: clienteTelefono || null,
       });
       if (ok) {
-        setLitros("");
+        setM3("");
+        setOrigen("");
+        setDestino("");
         setEfectivo("");
         setTransferencia("");
         setCredito("");
-        setClienteNota("");
         setClienteTelefono("");
       }
     } finally {
-      setProcesandoVenta(false);
+      setProcesandoViaje(false);
     }
   }
 
   function empezarEdicion(m: Movimiento) {
     setEditandoId(m.id);
+    const nota = m.cliente_nota ?? "";
+    const [origenNota, destinoNota] = nota.includes(" → ") ? nota.split(" → ") : ["", nota];
     setEdit({
-      litros: String(m.litros ?? ""),
+      material: m.categoria && MATERIALES.includes(m.categoria) ? m.categoria : MATERIALES[0],
+      m3: String(m.litros ?? ""),
+      origen: origenNota,
+      destino: destinoNota,
       efectivo: String(m.efectivo ?? ""),
       transferencia: String(m.transferencia ?? ""),
       credito: String(m.credito ?? ""),
-      clienteNota: m.cliente_nota ?? "",
       clienteTelefono: m.cliente_telefono ?? "",
     });
   }
 
   async function guardarEdicion(m: Movimiento) {
     if (!edit) return;
-    const litrosE = parseFloat(edit.litros) || 0;
+    const m3E = parseFloat(edit.m3) || 0;
     const importeE = (parseFloat(edit.efectivo) || 0) + (parseFloat(edit.transferencia) || 0) + (parseFloat(edit.credito) || 0);
     const ok = await onEditar(m.id, {
-      litros: litrosE,
-      precio_litro: litrosE > 0 ? importeE / litrosE : null,
+      litros: m3E,
+      precio_litro: m3E > 0 ? importeE / m3E : null,
       monto: importeE,
       efectivo: parseFloat(edit.efectivo) || 0,
       transferencia: parseFloat(edit.transferencia) || 0,
       credito: parseFloat(edit.credito) || 0,
-      cliente_nota: edit.clienteNota || null,
+      categoria: edit.material,
+      cliente_nota: combinarNota(edit.origen, edit.destino),
       cliente_telefono: edit.clienteTelefono || null,
     });
     if (ok) setEditandoId(null);
@@ -835,29 +810,45 @@ function TabVentas({
 
   return (
     <div className="space-y-2">
-      <p className="text-sm text-[var(--color-ink-soft)]">Litros vendidos</p>
+      <p className="text-sm text-[var(--color-ink-soft)]">Material transportado</p>
+      <select
+        value={material}
+        onChange={(e) => setMaterial(e.target.value)}
+        className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2.5 text-[15px] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)] focus:border-transparent"
+      >
+        {MATERIALES.map((mat) => (
+          <option key={mat} value={mat}>
+            {mat}
+          </option>
+        ))}
+      </select>
+
+      <p className="text-sm text-[var(--color-ink-soft)]">Metros cúbicos (m³)</p>
       <input
         type="number"
-        value={litros}
-        onChange={(e) => setLitros(e.target.value)}
+        value={m3}
+        onChange={(e) => setM3(e.target.value)}
         placeholder="0"
         className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2.5 text-[15px] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)] focus:border-transparent"
       />
-      {litrosNum > 0 && (
-        <p className={`text-sm ${excedeStock ? "text-[var(--color-danger)]" : "text-[var(--color-ink-soft)]"}`}>
-          Quedarían en el camión: <strong>{quedarian.toFixed(2)} L</strong>
-          {excedeStock ? " — supera lo que hay en existencia" : ""}
-        </p>
-      )}
+
+      <p className="text-sm text-[var(--color-ink-soft)]">Origen (cantera/depósito, opcional)</p>
+      <input
+        type="text"
+        value={origen}
+        onChange={(e) => setOrigen(e.target.value)}
+        placeholder="Ej: Cantera Norte"
+        className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2.5 text-[15px] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)] focus:border-transparent"
+      />
 
       <p className="text-sm text-[var(--color-ink-soft)]">
-        Cliente {tieneCredito ? "(obligatorio para venta a crédito)" : "(opcional)"}
+        Destino / Cliente (obra) {tieneCredito ? "(obligatorio para crédito)" : "(opcional)"}
       </p>
       <input
         type="text"
-        value={clienteNota}
-        onChange={(e) => setClienteNota(e.target.value)}
-        placeholder="Nombre del cliente"
+        value={destino}
+        onChange={(e) => setDestino(e.target.value)}
+        placeholder="Ej: Obra Los Pinos"
         className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2.5 text-[15px] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)] focus:border-transparent"
       />
 
@@ -907,10 +898,10 @@ function TabVentas({
 
       <button
         onClick={registrar}
-        disabled={excedeStock || faltanDatosCliente || importeEnCero || procesandoVenta}
+        disabled={faltanDatosCliente || importeEnCero || procesandoViaje}
         className="w-full rounded-xl bg-[var(--color-accent)] text-white font-semibold py-2.5 active:scale-[0.98] transition disabled:opacity-40"
       >
-        {procesandoVenta ? "Procesando..." : "Registrar venta"}
+        {procesandoViaje ? "Procesando..." : "Registrar viaje"}
       </button>
 
       <div className="pt-3 space-y-1">
@@ -919,18 +910,37 @@ function TabVentas({
           <div key={m.id} className="text-sm border-b pb-2">
             {editandoId === m.id && edit ? (
               <div className="space-y-1 py-1">
-                <p className="text-xs font-medium text-[var(--color-ink-soft)] mb-1 block">Litros</p>
+                <p className="text-xs font-medium text-[var(--color-ink-soft)] mb-1 block">Material</p>
+                <select
+                  value={edit.material}
+                  onChange={(e) => setEdit({ ...edit, material: e.target.value })}
+                  className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2.5 text-[15px] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)] focus:border-transparent"
+                >
+                  {MATERIALES.map((mat) => (
+                    <option key={mat} value={mat}>
+                      {mat}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs font-medium text-[var(--color-ink-soft)] mb-1 block">Metros cúbicos (m³)</p>
                 <input
                   type="number"
-                  value={edit.litros}
-                  onChange={(e) => setEdit({ ...edit, litros: e.target.value })}
+                  value={edit.m3}
+                  onChange={(e) => setEdit({ ...edit, m3: e.target.value })}
                   className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2.5 text-[15px] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)] focus:border-transparent"
                 />
-                <p className="text-xs font-medium text-[var(--color-ink-soft)] mb-1 block">Cliente</p>
+                <p className="text-xs font-medium text-[var(--color-ink-soft)] mb-1 block">Origen</p>
                 <input
                   type="text"
-                  value={edit.clienteNota}
-                  onChange={(e) => setEdit({ ...edit, clienteNota: e.target.value })}
+                  value={edit.origen}
+                  onChange={(e) => setEdit({ ...edit, origen: e.target.value })}
+                  className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2.5 text-[15px] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)] focus:border-transparent"
+                />
+                <p className="text-xs font-medium text-[var(--color-ink-soft)] mb-1 block">Destino / Cliente</p>
+                <input
+                  type="text"
+                  value={edit.destino}
+                  onChange={(e) => setEdit({ ...edit, destino: e.target.value })}
                   className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2.5 text-[15px] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)] focus:border-transparent"
                 />
                 <p className="text-xs font-medium text-[var(--color-ink-soft)] mb-1 block">Teléfono</p>
@@ -973,7 +983,7 @@ function TabVentas({
             ) : (
               <div className="flex justify-between items-center">
                 <span>
-                  venta · {m.litros}L {m.cliente_nota ? `· ${m.cliente_nota}` : ""}
+                  viaje · {m.categoria ? `${m.categoria} · ` : ""}{m.litros} m³ {m.cliente_nota ? `· ${m.cliente_nota}` : ""}
                 </span>
                 <span className="flex items-center gap-2">
                   {formatearMonto(m.monto ?? 0)}
@@ -982,7 +992,7 @@ function TabVentas({
                   </button>
                   <button
                     onClick={async () => {
-                      if (!window.confirm(`¿Eliminar esta venta de ${formatearMonto(m.monto ?? 0)}? No se puede deshacer.`)) return;
+                      if (!window.confirm(`¿Eliminar este viaje de ${formatearMonto(m.monto ?? 0)}? No se puede deshacer.`)) return;
                       setEliminandoId(m.id);
                       await onEliminar(m.id);
                       setEliminandoId(null);

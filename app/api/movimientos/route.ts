@@ -102,32 +102,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: errorMovimiento.message }, { status: 500 });
   }
 
-  if (tipo === "compra_agua" && camion_id) {
-    const { data: camion } = await supabaseAdmin
-      .from("camiones")
-      .select("capacidad_litros")
-      .eq("id", camion_id)
-      .single();
-
-    if (camion) {
-      await supabaseAdmin
-        .from("camiones")
-        .update({ litros_actual: camion.capacidad_litros })
-        .eq("id", camion_id);
-    }
-  }
-
-  if (tipo === "venta" && camion_id && litros) {
-    const { error: errorResta } = await supabaseAdmin.rpc("restar_litros", {
-      camion_id_param: camion_id,
-      litros_param: litros,
-    });
-
-    if (errorResta) {
-      return NextResponse.json({ error: errorResta.message }, { status: 500 });
-    }
-  }
-
   // Si la venta tiene un componente a crédito, generamos la cuenta por
   // cobrar correspondiente, que va a quedar "pendiente" hasta que el dueño
   // registre el cobro desde el panel.
