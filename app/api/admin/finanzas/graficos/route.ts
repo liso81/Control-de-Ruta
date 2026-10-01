@@ -56,13 +56,15 @@ export async function GET() {
 
   const mapaTurnoCamion = new Map((turnos ?? []).map((t) => [t.id, t.camion_id]));
 
-  // --- Comparativo por camión ---
   const comparativoPorCamion = (camiones ?? []).map((c) => {
     const turnosDeEsteCamion = new Set((turnos ?? []).filter((t) => t.camion_id === c.id).map((t) => t.id));
 
     const ventasCamion = (movimientos ?? []).filter((m) => m.tipo === "venta" && turnosDeEsteCamion.has(m.turno_id));
     const gastosChoferCamion = (movimientos ?? []).filter(
       (m) => m.tipo === "gasto" && turnosDeEsteCamion.has(m.turno_id)
+    );
+    const comprasCamion = (movimientos ?? []).filter(
+      (m) => (m.tipo === "compra_agua" || m.tipo === "compra_gasoleo") && turnosDeEsteCamion.has(m.turno_id)
     );
 
     const ingresosEfectivo = ventasCamion.reduce((acc, m) => acc + (m.efectivo ?? 0) + (m.transferencia ?? 0), 0);
@@ -73,7 +75,8 @@ export async function GET() {
       .filter((f) => f.camion_id === c.id && (f.tipo === "gasto_servicio_tercero" || f.tipo === "gasto_otro"))
       .reduce((acc, f) => acc + f.monto, 0);
     const gastosChofer = gastosChoferCamion.reduce((acc, m) => acc + (m.monto ?? 0), 0);
-    const gastos = gastosServiciosYOtros + gastosChofer;
+    const compras = comprasCamion.reduce((acc, m) => acc + (m.monto ?? 0), 0);
+    const gastos = gastosServiciosYOtros + gastosChofer + compras;
 
     const litrosVendidos = ventasCamion.reduce((acc, m) => acc + (m.litros ?? 0), 0);
     const utilidad = ingresos - gastos;
@@ -92,7 +95,6 @@ export async function GET() {
 
   comparativoPorCamion.sort((a, b) => b.utilidadPorLitro - a.utilidadPorLitro);
 
-  // --- Composición de gastos (acumulado histórico) ---
   const composicionGastos = {
     insumos: (finanzas ?? []).filter((f) => f.tipo === "gasto_insumo").reduce((acc, f) => acc + f.monto, 0),
     serviciosTerceros: (finanzas ?? [])
@@ -100,9 +102,11 @@ export async function GET() {
       .reduce((acc, f) => acc + f.monto, 0),
     otros: (finanzas ?? []).filter((f) => f.tipo === "gasto_otro").reduce((acc, f) => acc + f.monto, 0),
     gastosChofer: (movimientos ?? []).filter((m) => m.tipo === "gasto").reduce((acc, m) => acc + (m.monto ?? 0), 0),
+    compras: (movimientos ?? [])
+      .filter((m) => m.tipo === "compra_agua" || m.tipo === "compra_gasoleo")
+      .reduce((acc, m) => acc + (m.monto ?? 0), 0),
   };
 
-  // --- Tendencia acumulada (últimos 30 días) ---
   const hoy = new Date();
   const dias: string[] = [];
   for (let i = DIAS_TENDENCIA - 1; i >= 0; i--) {
@@ -121,7 +125,11 @@ export async function GET() {
 
     const gastosDia =
       (movimientos ?? [])
-        .filter((m) => m.tipo === "gasto" && m.created_at.slice(0, 10) === fecha)
+        .filter(
+          (m) =>
+            (m.tipo === "gasto" || m.tipo === "compra_agua" || m.tipo === "compra_gasoleo") &&
+            m.created_at.slice(0, 10) === fecha
+        )
         .reduce((acc, m) => acc + (m.monto ?? 0), 0) +
       (finanzas ?? [])
         .filter((f) => f.fecha === fecha && f.tipo !== "capital_inyectado" && f.tipo !== "fondo_extraido")

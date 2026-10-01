@@ -235,6 +235,7 @@ export interface PasoFlujoCaja {
   gastosServiciosTerceros: number;
   gastosOtros: number;
   gastosChofer: number;
+  comprasChofer: number;
   gastosTotal: number;
   utilidadBruta: number;
   provision: number;
@@ -271,6 +272,7 @@ export interface ComposicionGastos {
   serviciosTerceros: number;
   otros: number;
   gastosChofer: number;
+  compras: number;
 }
 
 export interface GraficosFinanzas {

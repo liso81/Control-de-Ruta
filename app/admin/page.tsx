@@ -2972,6 +2972,7 @@ function PanelFinanzas() {
     { name: "Serv. terceros", value: graficos.composicionGastos.serviciosTerceros },
     { name: "Otros", value: graficos.composicionGastos.otros },
     { name: "Gastos chofer", value: graficos.composicionGastos.gastosChofer },
+    { name: "Compras", value: graficos.composicionGastos.compras },
   ].filter((d) => d.value > 0);
 
   const margen = paso.ingresosTotal > 0 ? (paso.utilidadReal / paso.ingresosTotal) * 100 : 0;

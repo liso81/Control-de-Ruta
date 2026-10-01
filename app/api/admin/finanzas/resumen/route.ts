@@ -11,8 +11,6 @@ async function calcularPaso(soloHoy: boolean, empresaId: string | null): Promise
   const inicioHoy = `${hoy}T00:00:00.000Z`;
   const finHoy = `${hoy}T23:59:59.999Z`;
 
-  // Camiones y turnos de esta empresa (para poder filtrar "movimientos",
-  // que no tiene empresa_id directo, solo turno_id -> camion_id).
   let queryCamiones = supabaseAdmin.from("camiones").select("id");
   if (empresaId) queryCamiones = queryCamiones.eq("empresa_id", empresaId);
   const { data: camionesEmpresa } = await queryCamiones;
@@ -22,7 +20,6 @@ async function calcularPaso(soloHoy: boolean, empresaId: string | null): Promise
     camionIds.length > 0 ? await supabaseAdmin.from("turnos").select("id").in("camion_id", camionIds) : { data: [] };
   const turnoIds = (turnosEmpresa ?? []).map((t) => t.id);
 
-  // --- Finanzas: capital, gastos de insumos/servicios/otros, fondo extraído ---
   let queryFinanzas = supabaseAdmin.from("finanzas_movimientos").select("tipo, monto");
   if (empresaId) queryFinanzas = queryFinanzas.eq("empresa_id", empresaId);
   if (soloHoy) queryFinanzas = queryFinanzas.eq("fecha", hoy);
@@ -36,10 +33,9 @@ async function calcularPaso(soloHoy: boolean, empresaId: string | null): Promise
   const gastosOtros = sumaPorTipo("gasto_otro");
   const fondoExtraido = sumaPorTipo("fondo_extraido");
 
-  // --- Movimientos de choferes: ventas (efectivo+transferencia) y gastos ---
   let queryMovs = supabaseAdmin.from("movimientos").select("tipo, efectivo, transferencia, monto, created_at, turno_id");
   if (turnoIds.length > 0) queryMovs = queryMovs.in("turno_id", turnoIds);
-  else if (empresaId) queryMovs = queryMovs.eq("turno_id", "___ninguno___"); // empresa sin camiones/turnos: no trae nada
+  else if (empresaId) queryMovs = queryMovs.eq("turno_id", "___ninguno___");
   if (soloHoy) queryMovs = queryMovs.gte("created_at", inicioHoy).lte("created_at", finHoy);
   const { data: movs } = await queryMovs;
 
@@ -49,7 +45,10 @@ async function calcularPaso(soloHoy: boolean, empresaId: string | null): Promise
 
   const gastosChofer = (movs ?? []).filter((m) => m.tipo === "gasto").reduce((acc, m) => acc + (m.monto ?? 0), 0);
 
-  // --- Cuentas por cobrar cobradas ---
+  const comprasChofer = (movs ?? [])
+    .filter((m) => m.tipo === "compra_agua" || m.tipo === "compra_gasoleo")
+    .reduce((acc, m) => acc + (m.monto ?? 0), 0);
+
   let queryCxc = supabaseAdmin.from("cuentas_por_cobrar").select("monto, fecha_cobro, camion_id").eq("estado", "cobrado");
   if (camionIds.length > 0) queryCxc = queryCxc.in("camion_id", camionIds);
   else if (empresaId) queryCxc = queryCxc.eq("camion_id", "___ninguno___");
@@ -57,8 +56,6 @@ async function calcularPaso(soloHoy: boolean, empresaId: string | null): Promise
   const { data: cxc } = await queryCxc;
   const ingresosCuentasCobradas = (cxc ?? []).reduce((acc, c) => acc + c.monto, 0);
 
-  // --- Provisión: para "hoy" es el movimiento neto del día; para el
-  // acumulado es el saldo total (crédito - débito) de todos los tiempos ---
   let queryProvision = supabaseAdmin.from("mayor_provision").select("tipo, monto, fecha, camion_id");
   if (camionIds.length > 0) queryProvision = queryProvision.in("camion_id", camionIds);
   else if (empresaId) queryProvision = queryProvision.eq("camion_id", "___ninguno___");
@@ -70,7 +67,7 @@ async function calcularPaso(soloHoy: boolean, empresaId: string | null): Promise
   const provision = creditos - debitos;
 
   const ingresosTotal = ingresosEfectivoTransferencia + ingresosCuentasCobradas;
-  const gastosTotal = gastosInsumos + gastosServiciosTerceros + gastosOtros + gastosChofer;
+  const gastosTotal = gastosInsumos + gastosServiciosTerceros + gastosOtros + gastosChofer + comprasChofer;
   const utilidadBruta = ingresosTotal - gastosTotal;
   const utilidadReal = utilidadBruta - provision;
   const efectivoAOperar = capitalInyectado + utilidadReal;
@@ -85,6 +82,7 @@ async function calcularPaso(soloHoy: boolean, empresaId: string | null): Promise
     gastosServiciosTerceros,
     gastosOtros,
     gastosChofer,
+    comprasChofer,
     gastosTotal,
     utilidadBruta,
     provision,
