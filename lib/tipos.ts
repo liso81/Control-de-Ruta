@@ -259,6 +259,8 @@ export interface ComparativoCamion {
   utilidad: number;
   litrosVendidos: number;
   utilidadPorLitro: number;
+  litrosComprados: number;
+  utilidadPorLitroComprado: number;
 }
 
 export interface PuntoTendencia {

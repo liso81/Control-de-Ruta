@@ -17,7 +17,7 @@ export async function GET() {
 
   const empresaId = sesion.empresa_id ?? null;
 
-  let queryCamiones = supabaseAdmin.from("camiones").select("id, nombre, matricula");
+  let queryCamiones = supabaseAdmin.from("camiones").select("id, nombre, matricula, capacidad_litros");
   if (empresaId) queryCamiones = queryCamiones.eq("empresa_id", empresaId);
   const { data: camiones } = await queryCamiones;
   const camionIds = (camiones ?? []).map((c) => c.id);
@@ -66,6 +66,9 @@ export async function GET() {
     const comprasCamion = (movimientos ?? []).filter(
       (m) => (m.tipo === "compra_agua" || m.tipo === "compra_gasoleo") && turnosDeEsteCamion.has(m.turno_id)
     );
+    const recargasAguaCamion = (movimientos ?? []).filter(
+      (m) => m.tipo === "compra_agua" && turnosDeEsteCamion.has(m.turno_id)
+    );
 
     const ingresosEfectivo = ventasCamion.reduce((acc, m) => acc + (m.efectivo ?? 0) + (m.transferencia ?? 0), 0);
     const ingresosCxc = (cxc ?? []).filter((x) => x.camion_id === c.id).reduce((acc, x) => acc + x.monto, 0);
@@ -81,6 +84,8 @@ export async function GET() {
     const litrosVendidos = ventasCamion.reduce((acc, m) => acc + (m.litros ?? 0), 0);
     const utilidad = ingresos - gastos;
 
+    const litrosComprados = recargasAguaCamion.length * (c.capacidad_litros ?? 0);
+
     return {
       camion_id: c.id,
       camion_nombre: c.nombre,
@@ -90,6 +95,8 @@ export async function GET() {
       utilidad,
       litrosVendidos,
       utilidadPorLitro: litrosVendidos > 0 ? utilidad / litrosVendidos : 0,
+      litrosComprados,
+      utilidadPorLitroComprado: litrosComprados > 0 ? utilidad / litrosComprados : 0,
     };
   });
 

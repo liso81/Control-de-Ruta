@@ -3104,13 +3104,23 @@ function PanelFinanzas() {
           </p>
           <div className="space-y-1">
             {graficos.comparativoPorCamion.map((c, i) => (
-              <div key={c.camion_id} className="flex justify-between text-sm">
-                <span>
-                  {i + 1}. {c.camion_matricula || c.camion_nombre}
-                </span>
-                <span className={c.utilidadPorLitro >= 0 ? "text-[var(--color-ok)]" : "text-[var(--color-danger)]"}>
-                  {c.utilidadPorLitro >= 0 ? "Gana" : "Pierde"} {formatearMonto(Math.abs(c.utilidadPorLitro))} / L
-                </span>
+              <div key={c.camion_id} className="text-sm border-b border-[var(--color-border)] pb-1 mb-1 last:border-0">
+                <div className="flex justify-between">
+                  <span>
+                    {i + 1}. {c.camion_matricula || c.camion_nombre}
+                  </span>
+                  <span className={c.utilidadPorLitro >= 0 ? "text-[var(--color-ok)]" : "text-[var(--color-danger)]"}>
+                    {c.utilidadPorLitro >= 0 ? "Gana" : "Pierde"} {formatearMonto(Math.abs(c.utilidadPorLitro))} / L vendido
+                  </span>
+                </div>
+                {c.litrosComprados > 0 && (
+                  <div className="flex justify-between text-xs text-[var(--color-ink-soft)]">
+                    <span>Incluyendo litros comprados sin vender</span>
+                    <span className={c.utilidadPorLitroComprado >= 0 ? "text-[var(--color-ok)]" : "text-[var(--color-danger)]"}>
+                      {c.utilidadPorLitroComprado >= 0 ? "Gana" : "Pierde"} {formatearMonto(Math.abs(c.utilidadPorLitroComprado))} / L comprado
+                    </span>
+                  </div>
+                )}
               </div>
             ))}
           </div>
